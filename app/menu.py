@@ -73,3 +73,34 @@ def to_day(day_json: dict, now: datetime, only: str | None = None) -> dict:
             if (code := CODES.get(c["name"])) and only in (None, code)
         ],
     }
+
+
+def to_current(cafeteria: dict, now: datetime) -> dict:
+    """to_day의 식당 하나를 '지금 상황' 요약으로 바꾼다. 운영 여부는 메뉴 등록과 상관없이 운영 시간으로 판단한다."""
+    code = cafeteria["cafeteria_id"]
+    hours = {m: hours_on(code, m, now.date()) for m in MEALS}
+    registered = {m["meal"]: m for m in cafeteria["meals"]}
+    current = []
+    for meal, h in hours.items():
+        if status_at(h, now.date(), now) == "open":
+            found = registered.get(meal)
+            current.append({
+                "meal": meal,
+                "hours": "~".join(h),
+                "menu_registered": found is not None,
+                "available": [i["name"] for i in found["items"] if i["status"] == "on_sale"] if found else [],
+            })
+    return {
+        "cafeteria_id": code,
+        "name": cafeteria["name"],
+        "is_open": bool(current),
+        "open_meals": current,
+        "upcoming_meals": [
+            {"meal": m, "hours": "~".join(h)} for m, h in hours.items() if status_at(h, now.date(), now) == "upcoming"
+        ],
+        "sold_out": [
+            {"meal": m["meal"], **{k: i[k] for k in ("name", "sold_out_at", "substitute")}}
+            for m in cafeteria["meals"] for i in m["items"] if i["status"] == "sold_out"
+        ],
+        "notices": [n for m in cafeteria["meals"] for n in m["notices"]],
+    }
