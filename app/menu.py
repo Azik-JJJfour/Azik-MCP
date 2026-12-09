@@ -1,0 +1,75 @@
+"""식당·끼니 코드와, 백엔드 메뉴 응답을 Claude에게 줄 모양으로 바꾸는 함수."""
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
+
+KST = ZoneInfo("Asia/Seoul")
+
+# 백엔드의 숫자 id는 DB를 새로 만들면 바뀔 수 있어서 이름으로 연결한다
+CAFETERIAS = {"faculty_hall": "교수회관", "bldg6": "6호관", "bldg1": "1호관"}
+CODES = {name: code for code, name in CAFETERIAS.items()}
+MEALS = ["simple", "breakfast", "lunch", "dinner"]
+
+# 운영 시간: (요일들, 시작, 끝). 1=월 … 7=일. 출처: Azik-BE/docs/db-schema.md "실제 운영 시간"
+# 백엔드는 종료 시각(close_time)만 주고 끼니별 시간은 주지 않아서 여기에 둔다
+DAILY = range(1, 8)
+HOURS = {
+    # 15:00까지 운영하지만 식권 마감이 14:30이라, 그 뒤에 가면 먹을 수 없다
+    ("faculty_hall", "lunch"): [(range(1, 6), "10:30", "14:30")],
+    ("bldg6", "simple"): [(range(1, 7), "07:30", "09:30")],
+    ("bldg6", "breakfast"): [(range(1, 7), "07:30", "09:30")],
+    ("bldg6", "lunch"): [(range(1, 6), "11:40", "13:30"), ((6, 7), "11:40", "13:00")],
+    ("bldg6", "dinner"): [(DAILY, "17:00", "19:00")],
+    ("bldg1", "breakfast"): [((7, 1, 2, 3, 4, 5), "07:30", "09:30")],
+    ("bldg1", "lunch"): [(DAILY, "11:00", "14:00")],
+    ("bldg1", "dinner"): [(DAILY, "17:00", "19:00")],
+}
+
+
+def hours_on(code: str, meal: str, day: date) -> tuple[str, str] | None:
+    for weekdays, start, end in HOURS.get((code, meal), []):
+        if day.isoweekday() in weekdays:
+            return start, end
+    return None
+
+
+def status_at(hours: tuple[str, str] | None, day: date, now: datetime) -> str:
+    """upcoming(운영 전) · open(운영 중) · closed(운영 종료 또는 그날 운영 안 함)"""
+    if hours is None:
+        return "closed"
+    start, end = (datetime.combine(day, time.fromisoformat(h), KST) for h in hours)
+    if now < start:
+        return "upcoming"
+    return "open" if now < end else "closed"
+
+
+def to_meal(meal: dict, code: str, day: date, now: datetime) -> dict:
+    hours = hours_on(code, meal["meal_type"], day)
+    items, notices = [], []
+    for i in meal["items"]:
+        item = {"name": i["name"], "status": "on_sale"}
+        if so := i["sold_out"]:
+            at = datetime.fromisoformat(so["at"]).astimezone(KST)
+            item |= {"status": "sold_out", "sold_out_at": at.isoformat(timespec="seconds"), "substitute": so["substitute"]}
+            notice = f"{at:%H:%M} {i['name']} 품절"
+            notices.append(f"{notice} → {so['substitute']} 제공" if so["substitute"] else notice)
+        items.append(item)
+    return {
+        "meal": meal["meal_type"],
+        "hours": "~".join(hours) if hours else None,
+        "status": status_at(hours, day, now),
+        "photo_url": meal["photo_url"],
+        "items": items,
+        "notices": notices,
+    }
+
+
+def to_day(day_json: dict, now: datetime, only: str | None = None) -> dict:
+    day = date.fromisoformat(day_json["date"])
+    return {
+        "date": day_json["date"],
+        "cafeterias": [
+            {"cafeteria_id": code, "name": c["name"], "meals": [to_meal(m, code, day, now) for m in c["meals"]]}
+            for c in day_json["cafeterias"]
+            if (code := CODES.get(c["name"])) and only in (None, code)
+        ],
+    }
