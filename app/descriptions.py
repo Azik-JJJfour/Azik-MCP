@@ -25,10 +25,21 @@ GET_MENU = """\
 여러 식당을 비교하거나 추천할 때는 cafeteria_id를 생략해 한 번에 받는다.
 """
 
+SEND_FEEDBACK = """\
+식당 피드백 또는 이 서비스에 대한 건의를 건의함에 저장한다.
+반드시 먼저 초안을 학생에게 보여주고, 학생이 동의한 뒤에만 confirmed=true로 호출한다.
+학생이 동의하지 않으면 호출하지 말고 초안을 다시 쓴다.
+"""
+
 # ---- 입력값 설명 ----
 
 CAFETERIA_ID = "식당 코드. faculty_hall=교수회관(점심만), bldg6=6호관, bldg1=1호관. 생략하면 모든 식당"
+FEEDBACK_CAFETERIA_ID = "식당 코드. faculty_hall=교수회관, bldg6=6호관, bldg1=1호관. type이 cafeteria이면 필수"
 MEAL = "끼니. simple=간편식(천원의 아침밥), breakfast=조식, lunch=중식, dinner=석식. 생략하면 모든 끼니"
+FEEDBACK_MEAL = "피드백이 어느 끼니에 관한 것인지. 모르면 생략"
 DATE = "조회할 날짜 YYYY-MM-DD (한국 시간). 생략하면 오늘"
 RANGE = "day=하루, week=date가 속한 주의 월~일"
 AT = "기준 시각 ISO 8601 (예: 2026-12-08T13:13:00+09:00). 생략하면 지금"
+TYPE = "cafeteria=식당 피드백, service=서비스(웹·MCP) 건의"
+CONTENT = "학생이 확인한 최종 내용. 500자 이하"
+CONFIRMED = "학생이 이 내용을 보내는 데 명시적으로 동의했으면 true"

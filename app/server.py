@@ -89,6 +89,7 @@ def _parse(parser, value: str, example: str):
 # ---- 도구 ----
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 
 
 @tool(d.GET_CAFETERIAS, READ_ONLY)
@@ -131,6 +132,42 @@ async def get_menu(
     if not any(c["meals"] for x in days for c in x["cafeterias"]):
         raise AzikError("NO_MENU", "그날 등록된 메뉴가 없어요. 휴무이거나 아직 메뉴가 올라오지 않았을 수 있어요.")
     return {"now": now.isoformat(timespec="seconds"), "days": days}
+
+
+@tool(d.SEND_FEEDBACK, WRITE)
+async def send_feedback(
+    type: Annotated[str, Choice(d.TYPE, ["cafeteria", "service"])],
+    content: Annotated[str, Field(description=d.CONTENT)],
+    confirmed: Annotated[bool, Field(description=d.CONFIRMED)] = False,
+    cafeteria_id: Annotated[str, Choice(d.FEEDBACK_CAFETERIA_ID, CAFETERIAS)] = "",
+    meal: Annotated[str, Choice(d.FEEDBACK_MEAL, MEALS)] = "",
+) -> dict:
+    content = content.strip()
+    if type not in ("cafeteria", "service"):
+        raise AzikError("INVALID_INPUT", "type은 cafeteria(식당 피드백) 또는 service(서비스 건의)여야 해요.")
+    _check_cafeteria(cafeteria_id)
+    _check_choice("meal", meal, MEALS)
+    if type == "cafeteria" and not cafeteria_id:
+        raise AzikError("INVALID_INPUT", "어느 식당에 대한 피드백인지 알려 주세요.")
+    if not content:
+        raise AzikError("INVALID_INPUT", "보낼 내용이 비어 있어요.")
+    if len(content) > 500:
+        raise AzikError("CONTENT_TOO_LONG", f"피드백은 500자까지 보낼 수 있어요. 지금은 {len(content)}자예요.")
+    if not confirmed:
+        raise AzikError("NOT_CONFIRMED", "아직 보내지 않았어요. 이 내용으로 보내도 될지 먼저 확인해 주세요.")
+
+    body = {"kind": type, "content": content, "source": "mcp"}
+    if type == "cafeteria":
+        cafeterias = await backend.get_cafeterias()
+        ids = {c["name"]: c["id"] for c in cafeterias}
+        if CAFETERIAS[cafeteria_id] not in ids:
+            raise AzikError("UNKNOWN_CAFETERIA", f"{CAFETERIAS[cafeteria_id]}은(는) 아직 서비스에 등록되지 않았어요.")
+        body["cafeteria_id"] = ids[CAFETERIAS[cafeteria_id]]
+        if meal:
+            body["meal_type"] = meal
+    saved = await backend.post_feedback(body)
+    # 백엔드의 status는 돌려주지 않는다 (차단된 의견인지 알 수 없게 하는 것이 백엔드 방침)
+    return {"receipt_id": saved["id"], "message": "건의함에 접수됐어요."}
 
 
 if __name__ == "__main__":
