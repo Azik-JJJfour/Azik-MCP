@@ -4,16 +4,19 @@ import json
 import logging
 import os
 import time
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import date as Date
+from datetime import datetime, timedelta
+from typing import Annotated
 
 from mcp.server.mcpserver import MCPServer
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
+from pydantic import Field
 
+from app import backend
 from app import descriptions as d
 from app.errors import AzikError
+from app.menu import CAFETERIAS, KST, MEALS, to_day
 
-KST = ZoneInfo("Asia/Seoul")
 log = logging.getLogger("azik.mcp")
 mcp = MCPServer("azik", title="제주대 학식", instructions=d.INSTRUCTIONS)
 
@@ -56,6 +59,64 @@ def tool(description: str, annotations: ToolAnnotations):
         return mcp.tool(description=description, annotations=annotations, structured_output=False)(wrapper)
 
     return decorator
+
+
+def Choice(description: str, values):
+    """선택지는 스키마로 Claude에게 알려주되 검사는 아래 _check_*가 한다 (그래야 우리 에러 형식으로 답할 수 있다)."""
+    return Field(description=description, json_schema_extra={"enum": list(values)})
+
+
+# ---- 입력값 검사 ----
+
+def _check_cafeteria(value: str):
+    if value and value not in CAFETERIAS:
+        names = "·".join(CAFETERIAS.values())
+        raise AzikError("UNKNOWN_CAFETERIA", f"'{value}'은(는) 아직 지원하지 않는 식당이에요. 지금은 {names}만 볼 수 있어요.")
+
+
+def _check_choice(name: str, value: str, allowed):
+    if value and value not in allowed:
+        raise AzikError("INVALID_INPUT", f"{name} 값 '{value}'은(는) 쓸 수 없어요. 가능한 값: {', '.join(allowed)}")
+
+
+def _parse(parser, value: str, example: str):
+    try:
+        return parser(value)
+    except ValueError:
+        raise AzikError("INVALID_DATE", f"'{value}'은(는) 날짜 형식이 올바르지 않아요. {example}처럼 써 주세요.") from None
+
+
+# ---- 도구 ----
+
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+
+
+@tool(d.GET_MENU, READ_ONLY)
+async def get_menu(
+    cafeteria_id: Annotated[str, Choice(d.CAFETERIA_ID, CAFETERIAS)] = "",
+    date: Annotated[str, Field(description=d.DATE)] = "",
+    range: Annotated[str, Choice(d.RANGE, ["day", "week"])] = "day",
+    meal: Annotated[str, Choice(d.MEAL, MEALS)] = "",
+) -> dict:
+    _check_cafeteria(cafeteria_id)
+    _check_choice("range", range, ["day", "week"])
+    _check_choice("meal", meal, MEALS)
+    now = now_kst()
+    day = _parse(Date.fromisoformat, date, "2026-12-08") if date else now.date()
+
+    if range == "week":
+        monday = day - timedelta(days=day.weekday())
+        params = {"from": monday.isoformat(), "to": (monday + timedelta(days=6)).isoformat()}
+    else:
+        params = {"date": day.isoformat()}
+    if meal:
+        params["meal_type"] = meal
+
+    data = await backend.get_menus(**params)
+    days = [to_day(x, now, cafeteria_id or None) for x in data["days"]]
+    if not any(c["meals"] for x in days for c in x["cafeterias"]):
+        raise AzikError("NO_MENU", "그날 등록된 메뉴가 없어요. 휴무이거나 아직 메뉴가 올라오지 않았을 수 있어요.")
+    return {"now": now.isoformat(timespec="seconds"), "days": days}
 
 
 if __name__ == "__main__":
