@@ -19,6 +19,7 @@
 | `app/server.py` | 도구 3개, 입력값 검사, 에러 형식, 사용 로그 |
 | `app/menu.py` | 식당·끼니 코드, 운영 시간, 응답 변환 |
 | `app/backend.py` | 백엔드 API 호출 |
+| `app/ui/jbob.html` | Claude 대화 속 JBOB 카드 (MCP Apps). Azik-FE `mcp-app/`을 빌드한 파일 — 직접 고치지 않는다 |
 
 ## 실행
 
@@ -33,6 +34,7 @@ uv run python -m app.server      # http://localhost:8001/mcp
 | `BACKEND_URL` | `http://localhost:8000` | 백엔드 주소 |
 | `HOST` | `127.0.0.1` | 배포할 때는 `0.0.0.0` |
 | `PORT` | `8001` | |
+| `PHOTO_DOMAINS` | `https://*.amazonaws.com` | 카드가 불러올 수 있는 배식 사진 주소 (쉼표로 여러 개) |
 
 Claude Code에 연결:
 
@@ -41,6 +43,20 @@ claude mcp add --transport http azik http://localhost:8001/mcp
 ```
 
 claude.ai 커스텀 커넥터는 공개된 HTTPS 주소가 있어야 연결된다 (배포 후).
+
+## MCP Apps 카드
+
+Claude처럼 [MCP Apps](https://modelcontextprotocol.io/specification/draft/extensions/apps)를 지원하는 앱에서는 도구 결과가 글 대신 JBOB 카드로 보인다 (피그마 'MCP Apps' 페이지).
+
+- 도구 3개 모두 `_meta.ui.resourceUri = ui://jbob/app.html` 로 카드에 묶여 있다 (`mcp.server.apps.Apps`)
+- 도구 응답에 `structuredContent`(글과 같은 데이터)를 같이 넣어 카드가 바로 읽는다
+- 카드를 지원하지 않는 앱은 지금처럼 글(`content`)만 쓴다
+
+카드를 고치려면 Azik-FE에서 빌드해 복사한다.
+
+```bash
+cd ../Azik-FE && npm run build:mcp && cp dist-mcp/index.html ../Azik-MCP/app/ui/jbob.html
+```
 
 ## 테스트
 
