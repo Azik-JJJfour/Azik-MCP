@@ -15,7 +15,7 @@ from pydantic import Field
 from app import backend
 from app import descriptions as d
 from app.errors import AzikError
-from app.menu import CAFETERIAS, KST, MEALS, to_day
+from app.menu import CAFETERIAS, KST, MEALS, to_current, to_day
 
 log = logging.getLogger("azik.mcp")
 mcp = MCPServer("azik", title="제주대 학식", instructions=d.INSTRUCTIONS)
@@ -89,6 +89,20 @@ def _parse(parser, value: str, example: str):
 # ---- 도구 ----
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+
+
+@tool(d.GET_CAFETERIAS, READ_ONLY)
+async def get_cafeterias(at: Annotated[str, Field(description=d.AT)] = "") -> dict:
+    now = now_kst()
+    if at:
+        now = _parse(datetime.fromisoformat, at, "2026-12-08T13:13:00+09:00")
+        now = now.astimezone(KST) if now.tzinfo else now.replace(tzinfo=KST)
+    data = await backend.get_menus(date=now.date().isoformat())
+    day = to_day(data["days"][0], now)
+    return {
+        "at": now.isoformat(timespec="seconds"),
+        "cafeterias": [to_current(c, now) for c in day["cafeterias"]],
+    }
 
 
 @tool(d.GET_MENU, READ_ONLY)
