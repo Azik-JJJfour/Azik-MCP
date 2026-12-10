@@ -180,3 +180,17 @@ def test_backend_failures(monkeypatch, response, code):
     with pytest.raises(AzikError) as e:
         asyncio.run(backend._request("GET", "/api/cafeterias"))
     assert e.value.code == code
+
+
+@pytest.mark.parametrize("method, code, timeout", [("GET", "UPSTREAM_ERROR", 10), ("POST", "SAVE_UNKNOWN", 30)])
+def test_slow_backend(monkeypatch, method, code, timeout):
+    """의견 저장(POST)은 더 기다리고, 그래도 늦으면 다시 보내지 말라고 알린다."""
+    def handler(request):
+        assert request.extensions["timeout"]["read"] == timeout
+        raise httpx.ReadTimeout("늦음")
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    with pytest.raises(AzikError) as e:
+        asyncio.run(backend._request(method, "/x"))
+    assert e.value.code == code
