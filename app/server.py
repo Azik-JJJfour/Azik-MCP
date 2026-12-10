@@ -6,8 +6,10 @@ import os
 import time
 from datetime import date as Date
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Annotated
 
+from mcp.server.apps import Apps, ResourceCsp
 from mcp.server.mcpserver import MCPServer
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
@@ -18,7 +20,12 @@ from app.errors import AzikError
 from app.menu import CAFETERIAS, KST, MEALS, to_current, to_day
 
 log = logging.getLogger("azik.mcp")
-mcp = MCPServer("azik", title="제주대 학식", instructions=d.INSTRUCTIONS)
+
+# MCP Apps: Claude 같은 호스트가 도구 결과를 대화 속 카드(ui://)로 보여준다.
+# 카드 HTML은 Azik-FE 의 mcp-app/ 을 빌드한 파일이다 (npm run build:mcp → app/ui/jbob.html 로 복사).
+# 카드를 지원하지 않는 앱은 지금처럼 글(content)만 읽는다.
+UI_URI = "ui://jbob/app.html"
+apps = Apps()
 
 
 def now_kst() -> datetime:
@@ -29,11 +36,13 @@ def now_kst() -> datetime:
 
 def _result(body: dict, is_error: bool = False) -> CallToolResult:
     text = json.dumps(body, ensure_ascii=False)
-    return CallToolResult(content=[TextContent(type="text", text=text)], is_error=is_error)
+    # structured_content 는 카드가 읽는 같은 데이터 (글을 다시 해석하지 않게)
+    return CallToolResult(content=[TextContent(type="text", text=text)], structured_content=body, is_error=is_error)
 
 
 def tool(description: str, annotations: ToolAnnotations):
-    """도구로 등록한다. AzikError는 정해진 에러 형식으로 돌려주고, 호출마다 로그를 한 줄 남긴다."""
+    """도구로 등록한다. AzikError는 정해진 에러 형식으로 돌려주고, 호출마다 로그를 한 줄 남긴다.
+    모든 도구는 JBOB 카드(UI_URI)에 묶인다."""
 
     def decorator(fn):
         @functools.wraps(fn)
@@ -56,7 +65,7 @@ def tool(description: str, annotations: ToolAnnotations):
                     "ms": round((time.perf_counter() - started) * 1000),
                 }, ensure_ascii=False))
 
-        return mcp.tool(description=description, annotations=annotations, structured_output=False)(wrapper)
+        return apps.tool(resource_uri=UI_URI, description=description, annotations=annotations, structured_output=False)(wrapper)
 
     return decorator
 
@@ -168,6 +177,24 @@ async def send_feedback(
     saved = await backend.post_feedback(body)
     # 백엔드의 status는 돌려주지 않는다 (차단된 의견인지 알 수 없게 하는 것이 백엔드 방침)
     return {"receipt_id": saved["id"], "message": "건의함에 접수됐어요."}
+
+
+# ---- 카드 화면과 서버 ----
+
+# 배식 사진은 백엔드가 S3 주소(https://{버킷}.s3.{지역}.amazonaws.com/...)로 준다. 카드가 이 주소의 사진만 불러오게 허용한다
+PHOTO_DOMAINS = os.environ.get("PHOTO_DOMAINS", "https://*.amazonaws.com").split(",")
+
+apps.add_html_resource(
+    UI_URI,
+    (Path(__file__).parent / "ui" / "jbob.html").read_text(encoding="utf-8"),
+    name="jbob",
+    title="JBOB",
+    description="제주대 학식 메뉴·품절·공지 카드",
+    csp=ResourceCsp(resource_domains=[x.strip() for x in PHOTO_DOMAINS if x.strip()]),
+)
+
+# 확장(apps)은 서버를 만들 때 한 번에 등록되므로, 도구를 모두 정의한 뒤에 서버를 만든다
+mcp = MCPServer("azik", title="제주대 학식", instructions=d.INSTRUCTIONS, extensions=[apps])
 
 
 if __name__ == "__main__":
