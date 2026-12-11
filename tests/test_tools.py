@@ -16,7 +16,7 @@ NOW = datetime(2026, 12, 8, 13, 20, tzinfo=KST)  # 화요일 점심시간
 
 def cafeterias_on(date):
     """백엔드 GET /api/menus 응답의 하루치 (Azik-BE/docs/api-spec.md 모양)"""
-    lunch = {"meal_type": "lunch", "photo_url": "https://x/6.jpg", "items": [
+    lunch = {"meal_type": "lunch", "note": "50개 한정", "photo_url": "https://x/6.jpg", "items": [
         {"id": 31, "name": "떡갈비", "sold_out": {"at": "2026-12-08T13:13:00+09:00", "substitute": "돈가스"}},
         {"id": 32, "name": "소고기무국", "sold_out": None},
     ]}
@@ -85,7 +85,7 @@ def test_get_menu_with_sold_out():
     [lunch] = caf["meals"]
     assert (caf["cafeteria_id"], lunch["status"], lunch["photo_url"]) == ("bldg6", "open", "https://x/6.jpg")
     assert [i["status"] for i in lunch["items"]] == ["sold_out", "on_sale"]
-    assert lunch["notices"] == ["13:13 떡갈비 품절 → 돈가스 제공"]
+    assert lunch["notices"] == ["50개 한정", "13:13 떡갈비 품절 → 돈가스 제공"]
 
 
 def test_get_menu_defaults_to_today_for_every_cafeteria(api):

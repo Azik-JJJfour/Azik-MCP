@@ -44,7 +44,8 @@ def status_at(hours: tuple[str, str] | None, day: date, now: datetime) -> str:
 
 def to_meal(meal: dict, code: str, day: date, now: datetime) -> dict:
     hours = hours_on(code, meal["meal_type"], day)
-    items, notices = [], []
+    # 식당이 적은 안내("50개 한정", "미운영")를 품절 공지 앞에 둔다
+    items, notices = [], [meal["note"]] if meal.get("note") else []
     for i in meal["items"]:
         item = {"name": i["name"], "status": "on_sale"}
         if so := i["sold_out"]:
