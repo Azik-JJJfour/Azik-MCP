@@ -1,0 +1,23 @@
+# PR과 main에서 테스트를 돌린다. main에서 통과한 커밋만 서버가 자동으로 배포한다 (Azik-BE deploy/auto_deploy.py)
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test: # 서버가 이 이름으로 결과를 확인한다. 바꾸면 auto_deploy.py도 같이 바꾼다
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install uv
+      - run: uv sync --frozen
+      - run: uv run --frozen python -m pytest
