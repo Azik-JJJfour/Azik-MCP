@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from datetime import datetime
+from datetime import date, datetime
 
 import httpx
 import pytest
@@ -9,7 +9,7 @@ from mcp import Client
 
 from app import backend, server
 from app.errors import AzikError
-from app.menu import KST
+from app.menu import KST, hours_on
 
 NOW = datetime(2026, 12, 8, 13, 20, tzinfo=KST)  # 화요일 점심시간
 
@@ -194,3 +194,8 @@ def test_slow_backend(monkeypatch, method, code, timeout):
     with pytest.raises(AzikError) as e:
         asyncio.run(backend._request(method, "/x"))
     assert e.value.code == code
+
+
+def test_bldg1_simple_hours():
+    assert hours_on("bldg1", "simple", date(2026, 12, 14)) == ("07:30", "09:30")  # 월
+    assert hours_on("bldg1", "simple", date(2026, 12, 19)) is None  # 토
