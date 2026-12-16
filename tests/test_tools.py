@@ -74,7 +74,7 @@ def test_tools_are_listed_with_choices():
     tools = {t.name: t for t in asyncio.run(run())}
     assert set(tools) == {"get_cafeterias", "get_menu", "send_feedback"}
     props = tools["get_menu"].input_schema["properties"]
-    assert props["cafeteria_id"]["enum"] == ["faculty_hall", "bldg6", "bldg1"]
+    assert props["cafeteria_id"]["enum"] == ["faculty_hall", "bldg6", "bldg1", "baekdu"]
     assert all(p.get("description") for t in tools.values() for p in t.input_schema["properties"].values())
 
 
@@ -194,6 +194,15 @@ def test_slow_backend(monkeypatch, method, code, timeout):
     with pytest.raises(AzikError) as e:
         asyncio.run(backend._request(method, "/x"))
     assert e.value.code == code
+
+
+def test_baekdu_friday_lunch_only():
+    """백두관은 금요일에 정식만 하고 일품·석식은 쉰다"""
+    thu, fri = date(2026, 12, 17), date(2026, 12, 18)
+    assert hours_on("baekdu", "lunch2", thu) == ("11:30", "14:00")
+    assert hours_on("baekdu", "dinner", thu) == ("17:00", "18:30")
+    assert hours_on("baekdu", "lunch", fri) == ("11:00", "14:00")
+    assert hours_on("baekdu", "lunch2", fri) is None and hours_on("baekdu", "dinner", fri) is None
 
 
 def test_bldg1_simple_hours():
