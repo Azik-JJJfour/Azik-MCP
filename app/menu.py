@@ -5,9 +5,10 @@ from zoneinfo import ZoneInfo
 KST = ZoneInfo("Asia/Seoul")
 
 # 백엔드의 숫자 id는 DB를 새로 만들면 바뀔 수 있어서 이름으로 연결한다
-CAFETERIAS = {"faculty_hall": "교수회관", "bldg6": "6호관", "bldg1": "1호관"}
+CAFETERIAS = {"faculty_hall": "교수회관", "bldg6": "6호관", "bldg1": "1호관", "baekdu": "백두관"}
 CODES = {name: code for code, name in CAFETERIAS.items()}
-MEALS = ["simple", "breakfast", "lunch", "dinner"]
+# lunch2는 점심이 정식(lunch)·일품(lunch2) 둘인 백두관만 쓴다
+MEALS = ["simple", "breakfast", "lunch", "lunch2", "dinner"]
 
 # 운영 시간: (요일들, 시작, 끝). 1=월 … 7=일. 출처: Azik-BE/docs/db-schema.md "실제 운영 시간"
 # 백엔드는 종료 시각(close_time)만 주고 끼니별 시간은 주지 않아서 여기에 둔다
@@ -23,6 +24,10 @@ HOURS = {
     ("bldg1", "breakfast"): [((7, 1, 2, 3, 4, 5), "07:30", "09:30")],
     ("bldg1", "lunch"): [(DAILY, "11:00", "14:00")],
     ("bldg1", "dinner"): [(DAILY, "17:00", "19:00")],
+    # 백두관 정식은 14:30까지 하지만 식권이 14:00에 마감한다. 일품은 한정 수량이라 다 팔리면 더 일찍 끝난다
+    ("baekdu", "lunch"): [(range(1, 6), "11:00", "14:00")],
+    ("baekdu", "lunch2"): [(range(1, 5), "11:30", "14:00")],
+    ("baekdu", "dinner"): [(range(1, 5), "17:00", "18:30")],
 }
 
 
