@@ -34,7 +34,7 @@ uv run python -m app.server      # http://localhost:8001/mcp
 | `BACKEND_URL` | `http://localhost:8000` | 백엔드 주소 |
 | `HOST` | `127.0.0.1` | 배포할 때는 `0.0.0.0` |
 | `PORT` | `8001` | |
-| `PHOTO_DOMAINS` | `https://*.amazonaws.com` | 카드가 불러올 수 있는 배식 사진 주소 (쉼표로 여러 개) |
+| `PHOTO_DOMAINS` | `https://*.cloudfront.net,https://*.amazonaws.com` | 카드가 불러올 수 있는 배식 사진 주소 (쉼표로 여러 개) |
 
 Claude Code에 연결:
 

@@ -181,8 +181,9 @@ async def send_feedback(
 
 # ---- 카드 화면과 서버 ----
 
-# 배식 사진은 백엔드가 S3 주소(https://{버킷}.s3.{지역}.amazonaws.com/...)로 준다. 카드가 이 주소의 사진만 불러오게 허용한다
-PHOTO_DOMAINS = os.environ.get("PHOTO_DOMAINS", "https://*.amazonaws.com").split(",")
+# 배식 사진은 백엔드가 CDN 주소(PHOTO_BASE_URL, https://{배포}.cloudfront.net/...)로 주고, CDN이 없으면 S3 주소
+# (https://{버킷}.s3.{지역}.amazonaws.com/...)로 준다. 카드가 이 두 곳의 사진만 불러오게 허용한다
+PHOTO_DOMAINS = os.environ.get("PHOTO_DOMAINS", "https://*.cloudfront.net,https://*.amazonaws.com").split(",")
 
 apps.add_html_resource(
     UI_URI,
