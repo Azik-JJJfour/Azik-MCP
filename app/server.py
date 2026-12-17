@@ -186,9 +186,12 @@ async def send_feedback(
 
 # 배식 사진은 백엔드가 CDN 주소(PHOTO_BASE_URL, https://{배포}.cloudfront.net/...)로 주고, CDN이 없으면 S3 주소
 # (https://{버킷}.s3.{지역}.amazonaws.com/...)로 준다. 카드가 이 두 곳의 사진만 불러오게 허용한다
-# 와일드카드를 지원하지 않는 호스트도 있어 실제 사진 CDN 주소를 맨 앞에 그대로 적는다
+# 와일드카드를 지원하지 않는 호스트도 있어 실제 사진 CDN 주소를 맨 앞에 그대로 적는다.
+# 교수회관 고정 메뉴 사진은 웹 화면(jbob-rose.vercel.app/menu/faculty/)에 있는 것을 쓴다
 PHOTO_DOMAINS = os.environ.get(
-    "PHOTO_DOMAINS", "https://d13t6tilwmbjew.cloudfront.net,https://*.cloudfront.net,https://*.amazonaws.com").split(",")
+    "PHOTO_DOMAINS",
+    "https://d13t6tilwmbjew.cloudfront.net,https://*.cloudfront.net,https://*.amazonaws.com,https://jbob-rose.vercel.app",
+).split(",")
 
 _CARD_HTML = (Path(__file__).parent / "ui" / "jbob.html").read_text(encoding="utf-8")
 for uri in [UI_URI, *OLD_UI_URIS]:

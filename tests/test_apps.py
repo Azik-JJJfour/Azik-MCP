@@ -32,6 +32,8 @@ def test_card_is_served_as_mcp_app_html():
     # 배식 사진(S3)을 불러올 수 있게 허용
     # 배식 사진은 CloudFront로 나가고, CDN이 없으면 S3 주소로 나간다
     assert {"https://d13t6tilwmbjew.cloudfront.net", "https://*.cloudfront.net", "https://*.amazonaws.com"} <= set(page.meta["ui"]["csp"]["resourceDomains"])
+    # 교수회관 고정 메뉴 사진은 웹 화면에서 불러온다
+    assert "https://jbob-rose.vercel.app" in page.meta["ui"]["csp"]["resourceDomains"]
 
 
 def test_old_card_uri_still_served():
