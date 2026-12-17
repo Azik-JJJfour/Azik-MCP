@@ -49,7 +49,10 @@ def status_at(hours: tuple[str, str] | None, day: date, now: datetime) -> str:
 
 
 def to_meal(meal: dict, code: str, day: date, now: datetime) -> dict:
-    hours = hours_on(code, meal["meal_type"], day)
+    # 메뉴도 사진도 없이 안내만 있으면 쉬는 끼니다 (식당이 올린 "미운영", 백엔드가 넣는 "공휴일 휴무"·"방학 중 미운영")
+    # ponytail: 안내 문구를 해석하지 않는다. 메뉴 없이 "12시부터 운영"만 올려도 쉬는 것으로 보인다
+    off = meal.get("note") and not meal["items"] and not meal["photo_url"]
+    hours = None if off else hours_on(code, meal["meal_type"], day)
     # 식당이 적은 안내("50개 한정", "미운영")를 품절 공지 앞에 둔다
     items, notices = [], [meal["note"]] if meal.get("note") else []
     for i in meal["items"]:
@@ -83,9 +86,10 @@ def to_day(day_json: dict, now: datetime, only: str | None = None) -> dict:
 
 
 def to_current(cafeteria: dict, now: datetime) -> dict:
-    """to_day의 식당 하나를 '지금 상황' 요약으로 바꾼다. 운영 여부는 메뉴 등록과 상관없이 운영 시간으로 판단한다."""
+    """to_day의 식당 하나를 '지금 상황' 요약으로 바꾼다. 운영 여부는 운영 시간으로 판단한다. 메뉴가 아직 없어도 쉰다는 안내가 없으면 여는 것이다."""
     code = cafeteria["cafeteria_id"]
-    hours = {m: hours_on(code, m, now.date()) for m in MEALS}
+    off = {m["meal"] for m in cafeteria["meals"] if m["hours"] is None}
+    hours = {m: None if m in off else hours_on(code, m, now.date()) for m in MEALS}
     registered = {m["meal"]: m for m in cafeteria["meals"]}
     current = []
     for meal, h in hours.items():
@@ -109,5 +113,6 @@ def to_current(cafeteria: dict, now: datetime) -> dict:
             {"meal": m["meal"], **{k: i[k] for k in ("name", "sold_out_at", "substitute")}}
             for m in cafeteria["meals"] for i in m["items"] if i["status"] == "sold_out"
         ],
-        "notices": [n for m in cafeteria["meals"] for n in m["notices"]],
+        # 쉬는 끼니의 안내에는 끼니를 붙인다. "미운영"만 있으면 식당 전체가 쉬는 줄 안다
+        "notices": [f"{m['meal']}: {n}" if m["meal"] in off else n for m in cafeteria["meals"] for n in m["notices"]],
     }
