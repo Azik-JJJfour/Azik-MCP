@@ -30,7 +30,8 @@ def test_card_is_served_as_mcp_app_html():
     assert page.mime_type == APP_MIME_TYPE
     assert page.text.lstrip().lower().startswith("<!doctype html")
     # 배식 사진(S3)을 불러올 수 있게 허용
-    assert "https://*.amazonaws.com" in page.meta["ui"]["csp"]["resourceDomains"]
+    # 배식 사진은 CloudFront로 나가고, CDN이 없으면 S3 주소로 나간다
+    assert {"https://*.cloudfront.net", "https://*.amazonaws.com"} <= set(page.meta["ui"]["csp"]["resourceDomains"])
 
 
 def test_server_advertises_apps_extension():
