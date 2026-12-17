@@ -26,6 +26,8 @@ log = logging.getLogger("azik.mcp")
 # 카드를 지원하지 않는 앱은 지금처럼 글(content)만 읽는다.
 # 호스트(Claude 등)는 카드 화면과 CSP를 이 주소로 받아 두므로, CSP를 바꾸면 이름도 바꿔야 새 설정을 다시 받는다
 UI_URI = "ui://jbob/app-v2.html"
+# 예전 카드 주소. 호스트가 도구 목록을 저장해 두어 다시 연결하기 전까지 이 주소를 찾으므로 같은 카드를 계속 내준다
+OLD_UI_URIS = ["ui://jbob/app.html"]
 apps = Apps()
 
 
@@ -188,14 +190,16 @@ async def send_feedback(
 PHOTO_DOMAINS = os.environ.get(
     "PHOTO_DOMAINS", "https://d13t6tilwmbjew.cloudfront.net,https://*.cloudfront.net,https://*.amazonaws.com").split(",")
 
-apps.add_html_resource(
-    UI_URI,
-    (Path(__file__).parent / "ui" / "jbob.html").read_text(encoding="utf-8"),
-    name="jbob",
-    title="JBOB",
-    description="제주대 학식 메뉴·품절·공지 카드",
-    csp=ResourceCsp(resource_domains=[x.strip() for x in PHOTO_DOMAINS if x.strip()]),
-)
+_CARD_HTML = (Path(__file__).parent / "ui" / "jbob.html").read_text(encoding="utf-8")
+for uri in [UI_URI, *OLD_UI_URIS]:
+    apps.add_html_resource(
+        uri,
+        _CARD_HTML,
+        name="jbob" if uri == UI_URI else "jbob-old",
+        title="JBOB",
+        description="제주대 학식 메뉴·품절·공지 카드",
+        csp=ResourceCsp(resource_domains=[x.strip() for x in PHOTO_DOMAINS if x.strip()]),
+    )
 
 # 확장(apps)은 서버를 만들 때 한 번에 등록되므로, 도구를 모두 정의한 뒤에 서버를 만든다
 mcp = MCPServer("azik", title="제주대 학식", instructions=d.INSTRUCTIONS, extensions=[apps])
