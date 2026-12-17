@@ -34,6 +34,15 @@ def test_card_is_served_as_mcp_app_html():
     assert {"https://d13t6tilwmbjew.cloudfront.net", "https://*.cloudfront.net", "https://*.amazonaws.com"} <= set(page.meta["ui"]["csp"]["resourceDomains"])
 
 
+def test_old_card_uri_still_served():
+    """다시 연결하지 않은 호스트는 저장해 둔 예전 주소로 카드를 찾는다. 같은 카드와 CSP를 내준다."""
+    new = run(lambda c: c.read_resource(server.UI_URI)).contents[0]
+    for uri in server.OLD_UI_URIS:
+        old = run(lambda c: c.read_resource(uri)).contents[0]
+        assert old.mime_type == APP_MIME_TYPE and old.text == new.text
+        assert old.meta["ui"]["csp"] == new.meta["ui"]["csp"]
+
+
 def test_server_advertises_apps_extension():
     async def caps(client):
         return client.server_capabilities
