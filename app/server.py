@@ -24,7 +24,8 @@ log = logging.getLogger("azik.mcp")
 # MCP Apps: Claude 같은 호스트가 도구 결과를 대화 속 카드(ui://)로 보여준다.
 # 카드 HTML은 Azik-FE 의 mcp-app/ 을 빌드한 파일이다 (npm run build:mcp → app/ui/jbob.html 로 복사).
 # 카드를 지원하지 않는 앱은 지금처럼 글(content)만 읽는다.
-UI_URI = "ui://jbob/app.html"
+# 호스트(Claude 등)는 카드 화면과 CSP를 이 주소로 받아 두므로, CSP를 바꾸면 이름도 바꿔야 새 설정을 다시 받는다
+UI_URI = "ui://jbob/app-v2.html"
 apps = Apps()
 
 
@@ -183,7 +184,9 @@ async def send_feedback(
 
 # 배식 사진은 백엔드가 CDN 주소(PHOTO_BASE_URL, https://{배포}.cloudfront.net/...)로 주고, CDN이 없으면 S3 주소
 # (https://{버킷}.s3.{지역}.amazonaws.com/...)로 준다. 카드가 이 두 곳의 사진만 불러오게 허용한다
-PHOTO_DOMAINS = os.environ.get("PHOTO_DOMAINS", "https://*.cloudfront.net,https://*.amazonaws.com").split(",")
+# 와일드카드를 지원하지 않는 호스트도 있어 실제 사진 CDN 주소를 맨 앞에 그대로 적는다
+PHOTO_DOMAINS = os.environ.get(
+    "PHOTO_DOMAINS", "https://d13t6tilwmbjew.cloudfront.net,https://*.cloudfront.net,https://*.amazonaws.com").split(",")
 
 apps.add_html_resource(
     UI_URI,
