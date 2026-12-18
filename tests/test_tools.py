@@ -208,3 +208,51 @@ def test_baekdu_friday_lunch_only():
 def test_bldg1_simple_hours():
     assert hours_on("bldg1", "simple", date(2026, 12, 14)) == ("07:30", "09:30")  # 월
     assert hours_on("bldg1", "simple", date(2026, 12, 19)) is None  # 토
+
+
+def closed(meal, note):
+    """메뉴 없이 안내만 있는 끼니. 백엔드는 식당이 올린 '미운영'과 공휴일·방학 휴무를 이 모양으로 준다"""
+    return {"meal_type": meal, "note": note, "photo_url": None, "items": []}
+
+
+@pytest.fixture
+def vacation(monkeypatch):
+    """12월 23일(수): 6호관은 점심을 쉬고, 백두관은 방학이라 정식만 한다. 1호관 간편식은 메뉴 이름 없이 사진만 올렸다"""
+    async def menus(**params):
+        soup = {"id": 1, "name": "미역국", "sold_out": None}
+        return {"days": [{"date": "2026-12-23", "cafeterias": [
+            {"id": 2, "name": "6호관", "meals": [closed("lunch", "12월 28일에 만나요")]},
+            {"id": 3, "name": "1호관", "meals": [closed("simple", "천원의아침밥") | {"photo_url": "https://x/1.jpg"}]},
+            {"id": 4, "name": "백두관", "meals": [
+                {"meal_type": "lunch", "note": None, "photo_url": None, "items": [soup]},
+                closed("lunch2", "방학 중 미운영"), closed("dinner", "방학 중 미운영"),
+            ]},
+        ]}]}
+
+    monkeypatch.setattr(backend, "get_menus", menus)
+
+
+def test_closed_meals_are_not_open_now(vacation):
+    _, body = call("get_cafeterias", at="2026-12-23T12:00:00")
+    six, _, baekdu = body["cafeterias"]
+    assert (six["is_open"], six["open_meals"]) == (False, [])
+    assert [m["meal"] for m in six["upcoming_meals"]] == ["dinner"]  # 안내가 없는 끼니는 운영 시간대로
+    assert [m["meal"] for m in baekdu["open_meals"]] == ["lunch"]
+    assert baekdu["upcoming_meals"] == []
+
+
+def test_closed_notice_says_which_meal(vacation):
+    """정식은 하는데 '미운영'만 있으면 식당이 쉬는 줄 안다"""
+    _, body = call("get_cafeterias", at="2026-12-23T12:00:00")
+    assert body["cafeterias"][2]["notices"] == ["lunch2: 방학 중 미운영", "dinner: 방학 중 미운영"]
+
+
+def test_closed_meal_in_menu_has_no_hours(vacation):
+    _, body = call("get_menu", date="2026-12-23", cafeteria_id="bldg6")
+    [lunch] = body["days"][0]["cafeterias"][0]["meals"]
+    assert (lunch["hours"], lunch["status"], lunch["notices"]) == (None, "closed", ["12월 28일에 만나요"])
+
+
+def test_photo_without_menu_names_is_still_open(vacation):
+    _, body = call("get_cafeterias", at="2026-12-23T08:00:00")
+    assert "simple" in [m["meal"] for m in body["cafeterias"][1]["open_meals"]]
