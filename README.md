@@ -1,7 +1,21 @@
-# J4 MCP 서버
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Azik-JJJfour/.github/main/profile/images/hero.png" alt="JBOB" width="560">
+</p>
 
-제주대 학생식당 메뉴·품절을 Claude에서 물어볼 수 있게 해주는 MCP 서버 (Python MCP SDK, Streamable HTTP).
-데이터는 모두 백엔드([Azik-BE](https://github.com/Azik-JJJfour/Azik-BE)) API에서 가져온다.
+# Azik-MCP
+
+**AI 앱이 JBOB을 부르는 MCP 서버**입니다. JBOB은 제주대 학생식당 네 곳의 오늘 메뉴, 품절, 대체 메뉴를 식당이 직접 올리고 학생이 바로 보는 서비스예요.
+서비스 소개와 전체 구조는 [조직 README](https://github.com/Azik-JJJfour)에 있습니다.
+
+| 저장소 | 하는 일 |
+|---|---|
+| [Azik-FE](https://github.com/Azik-JJJfour/Azik-FE) | 학생·식당 웹 화면, Claude 대화 속 JBOB 카드 |
+| [Azik-BE](https://github.com/Azik-JJJfour/Azik-BE) | 메뉴·품절·의견 API, AI 연동, 운영 도구, 서버 배포 |
+| **Azik-MCP** (여기) | Claude·ChatGPT 같은 AI 앱이 JBOB을 부르는 MCP 서버 |
+
+Claude나 ChatGPT에 이 서버를 연결해 두면 평소 대화 중에 "오늘 6호관 점심 뭐야?", "국이 짰다고 전해줘"처럼 물어보고 부탁할 수 있다.
+Python MCP SDK, Streamable HTTP. 데이터는 모두 백엔드(Azik-BE) API에서 가져온다.
+학생이 연결하는 방법은 JBOB의 [AI 앱에서 JBOB 쓰기](https://jbob-rose.vercel.app/claude-guide) 화면에 있다.
 
 ## 도구
 
@@ -42,7 +56,7 @@ Claude Code에 연결:
 claude mcp add --transport http azik http://localhost:8001/mcp
 ```
 
-claude.ai 커스텀 커넥터는 공개된 HTTPS 주소가 있어야 연결된다 (배포 후).
+claude.ai 커스텀 커넥터나 ChatGPT의 커스텀 MCP 서버(플러그인)는 공개된 HTTPS 주소가 있어야 연결된다. 운영 서버에서는 백엔드와 같은 주소의 `/mcp`로 열려 있다 (Azik-BE `deploy/`).
 
 ## MCP Apps 카드
 
